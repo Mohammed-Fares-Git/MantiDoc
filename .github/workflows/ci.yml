@@ -25,6 +25,6 @@ jobs:
         run: uv run pytest tests/unit tests/integration tests/security -v
       - name: Check for accidental secrets
         run: |
-          if git grep -nE "(BEGIN RSA PRIVATE KEY|sk-[A-Za-z0-9]{20,})" -- ':!.env.example'; then
+          if git grep -nE "(-----BEGIN [A-Z ]*PRIVATE KEY-----|\bsk-[A-Za-z0-9]{20,}\b)" -- ':!.env.example' ':!.github/workflows/ci.yml'; then
             echo "Potential secret detected!" && exit 1
           fi
