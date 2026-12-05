@@ -1,0 +1,17 @@
+document_id: SYN-UPS-007
+title: '[Synthétique] UPS Manuel #07 (AL-01)'
+file_path: corpus/synthetic/SYN-UPS-007.pdf
+expected_revision: '1.0'
+detected_revision: null
+revision_mismatch: false
+equipment_family: UPS
+equipment_ids:
+- UPS-LAB-5000
+allowed_groups:
+- tech_energy
+- lead_maintenance
+- admin
+synthetic: true
+language: fr
+notes: Document synthétique généré (texte+schéma).
+status: active

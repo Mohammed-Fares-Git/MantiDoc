@@ -1,0 +1,18 @@
+document_id: SYN-SAN-009
+title: '[Synthétique] SAN Manuel #09 (AL-03)'
+file_path: corpus/synthetic/SYN-SAN-009.pdf
+expected_revision: '1.0'
+detected_revision: null
+revision_mismatch: false
+equipment_family: SAN
+equipment_ids:
+- SAN-LAB-2000
+allowed_groups:
+- tech_san
+- lead_maintenance
+- admin
+synthetic: true
+language: fr
+notes: Document synthétique généré (texte+schéma). Seuil avertissement fixe a 75%
+  dans cette note (contredit seuil 85% de rev 1.0).
+status: active

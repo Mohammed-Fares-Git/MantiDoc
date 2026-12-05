@@ -1,0 +1,17 @@
+document_id: SYN-SAN-008
+title: '[Synthétique] SAN Manuel #08 (AL-02)'
+file_path: corpus/synthetic/SYN-SAN-008.pdf
+expected_revision: '1.2'
+detected_revision: null
+revision_mismatch: false
+equipment_family: SAN
+equipment_ids:
+- SAN-LAB-3000
+allowed_groups:
+- tech_san
+- lead_maintenance
+- admin
+synthetic: true
+language: fr
+notes: Document synthétique généré (texte+schéma).
+status: active

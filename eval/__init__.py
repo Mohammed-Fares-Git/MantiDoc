@@ -1,0 +1,1 @@
+"""MaintiDoc evaluation suite package."""

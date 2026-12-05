@@ -1,0 +1,17 @@
+document_id: SYN-SAN-012
+title: '[Synthétique] SAN Manuel #12 (AL-06)'
+file_path: corpus/synthetic/SYN-SAN-012.pdf
+expected_revision: '1.2'
+detected_revision: null
+revision_mismatch: false
+equipment_family: SAN
+equipment_ids:
+- SAN-LAB-3000
+allowed_groups:
+- tech_san
+- lead_maintenance
+- admin
+synthetic: true
+language: fr
+notes: Document synthétique généré (OCR-only scan).
+status: active

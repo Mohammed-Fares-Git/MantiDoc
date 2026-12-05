@@ -1,0 +1,17 @@
+document_id: SYN-UPS-002
+title: '[Synthétique] UPS Manuel #02 (AL-02)'
+file_path: corpus/synthetic/SYN-UPS-002.pdf
+expected_revision: '1.0'
+detected_revision: null
+revision_mismatch: false
+equipment_family: UPS
+equipment_ids:
+- UPS-LAB-6000
+allowed_groups:
+- tech_energy
+- lead_maintenance
+- admin
+synthetic: true
+language: fr
+notes: Document synthétique généré (texte+schéma).
+status: active

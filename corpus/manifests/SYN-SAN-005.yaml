@@ -1,0 +1,17 @@
+document_id: SYN-SAN-005
+title: '[Synthétique] SAN Manuel #05 (AL-05)'
+file_path: corpus/synthetic/SYN-SAN-005.pdf
+expected_revision: '1.0'
+detected_revision: null
+revision_mismatch: false
+equipment_family: SAN
+equipment_ids:
+- SAN-LAB-2000
+allowed_groups:
+- all
+- lead_maintenance
+- admin
+synthetic: true
+language: fr
+notes: Document synthétique généré (texte+schéma).
+status: active

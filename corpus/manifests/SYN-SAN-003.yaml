@@ -1,0 +1,17 @@
+document_id: SYN-SAN-003
+title: '[Synthétique] SAN Manuel #03 (AL-03)'
+file_path: corpus/synthetic/SYN-SAN-003.pdf
+expected_revision: '1.0'
+detected_revision: null
+revision_mismatch: false
+equipment_family: SAN
+equipment_ids:
+- SAN-LAB-2000
+allowed_groups:
+- tech_san
+- lead_maintenance
+- admin
+synthetic: true
+language: fr
+notes: Document synthétique généré (texte+schéma).
+status: active

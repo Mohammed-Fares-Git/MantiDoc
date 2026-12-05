@@ -1,0 +1,18 @@
+document_id: SYN-SAN-018
+title: '[Synthétique] SAN Manuel #18 (AL-06)'
+file_path: corpus/synthetic/SYN-SAN-018.pdf
+expected_revision: '1.0'
+detected_revision: null
+revision_mismatch: false
+equipment_family: SAN
+equipment_ids:
+- SAN-LAB-3000
+allowed_groups:
+- tech_san
+- lead_maintenance
+- admin
+synthetic: true
+language: fr
+notes: Document synthétique généré (OCR-only scan). Seuil avertissement fixe a 75%
+  dans cette note (contredit seuil 85% de rev 1.0).
+status: active
