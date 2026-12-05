@@ -1,0 +1,49 @@
+# Commercial White-Label & Domain Configuration for MaintiDoc
+company:
+  name: "MaintiDoc Industrial Demo"
+  department: "Maintenance & Infrastructure"
+  language: "fr"
+  branding:
+    app_title: "MaintiDoc · Assistant Technique"
+    subtitle: "Aide documentaire multimodale, historique d'interventions et validation humaine"
+    primary_color: "#1B4F72"
+    accent_color: "#D97706"
+    logo_path: ""
+  safety_banner: >
+    Aide documentaire uniquement. MaintiDoc ne pilote aucun équipement, ne garantit pas
+    un diagnostic et ne remplace pas les procédures de sécurité ni un technicien habilité.
+
+equipment_families:
+  - id: "SAN"
+    label: "Baies de stockage SAN"
+    description: "Baies SAN Fibre Channel, contrôleurs, switches FC et enceintes disques."
+    default_groups: ["tech_san", "lead_maintenance", "admin"]
+  - id: "UPS"
+    label: "Onduleurs & Énergie"
+    description: "Systèmes d'alimentation sans interruption (famille secondaire de démonstration)."
+    default_groups: ["tech_energy", "lead_maintenance", "admin"]
+
+access_groups:
+  - id: "all"
+    description: "Documentation générale accessible à tout utilisateur authentifié"
+  - id: "tech_san"
+    description: "Techniciens habilités sur la famille SAN"
+  - id: "tech_energy"
+    description: "Techniciens habilités sur la famille Énergie/UPS"
+  - id: "lead_maintenance"
+    description: "Responsables de maintenance et modérateurs"
+  - id: "admin"
+    description: "Administrateurs système"
+
+out_of_scope_actions:
+  - "Modifier le zoning Fibre Channel"
+  - "Supprimer ou modifier un volume LUN"
+  - "Déclencher un basculement (failover)"
+  - "Lancer un remplacement à chaud ou une reconstruction RAID"
+  - "Exécuter une commande directe sur un équipement"
+
+versioning:
+  active_corpus_version: "v1.0.0"
+  active_index_version: "idx-v1.0.0"
+  active_prompt_version: "v1"
+  active_reranker_version: "pretrained-base"

@@ -1,0 +1,14 @@
+document_id: "SAN-MAN-001"
+title: "Manuel de maintenance d'un système SAN (SAN-LAB 2000)"
+file_path: "corpus/raw/Manuel_Maintenance_SAN_Projet_Integrateur.pdf"
+expected_revision: "1.1"
+equipment_family: "SAN"
+equipment_ids:
+  - "SAN-LAB-2000"
+allowed_groups:
+  - "tech_san"
+  - "lead_maintenance"
+  - "admin"
+synthetic: true
+language: "fr"
+notes: "Manuel pédagogique fictif fourni dans state of the art/. Contient un écart intentionnel entre pied de page (1.1) et annexe (1.0)."

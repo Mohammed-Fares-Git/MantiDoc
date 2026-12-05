@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# Env & secrets
+.env
+*.pem
+*.key
+secrets/
+
+# Local runtime data & artifacts
+data/
+mlruns/
+mlartifacts/
+*.db
+*.sqlite3
+*.npz
+eval/reports/*.html
+eval/reports/*.png
+corpus/synthetic/*.pdf
+training/checkpoints/
+!corpus/raw/Manuel_Maintenance_SAN_Projet_Integrateur.pdf

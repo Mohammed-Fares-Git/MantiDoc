@@ -1,0 +1,20 @@
+# Declarative RAG Source Connectors
+# Moderators and Admins can also inject/update/remove sources dynamically via the Dashboard or API.
+connectors:
+  - id: "local-manifests"
+    type: "manifest_directory"
+    enabled: true
+    manifests_dir: "corpus/manifests"
+    raw_dir: "corpus/raw"
+    synthetic_dir: "corpus/synthetic"
+  - id: "watched-dropzone"
+    type: "watched_folder"
+    enabled: false
+    path: "corpus/dropzone"
+    default_equipment_family: "SAN"
+    default_allowed_groups: ["lead_maintenance", "admin"]
+  - id: "minio-sync"
+    type: "minio_prefix"
+    enabled: false
+    bucket: "maintidoc-corpus"
+    prefix: "incoming/"
