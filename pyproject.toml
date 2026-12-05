@@ -72,6 +72,7 @@ ignore = ["S101", "S104", "S105", "S106", "S107", "S110", "S112", "S311", "S603"
 [tool.mypy]
 python_version = "3.11"
 strict = false
+follow_imports = "silent"
 warn_return_any = true
 warn_unused_ignores = true
 ignore_missing_imports = true

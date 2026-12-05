@@ -84,7 +84,7 @@ def _render_technician_portal(client: MaintiDocAPIClient, public_cfg: dict[str, 
         img_name = uploaded_img.name if uploaded_img is not None else "photo.png"
         with st.spinner("Recherche multimodale, vérification et génération en cours..."):
             try:
-                res = client.ask(
+                ask_res = client.ask(
                     question=question,
                     image_bytes=img_bytes,
                     image_name=img_name,
@@ -92,7 +92,7 @@ def _render_technician_portal(client: MaintiDocAPIClient, public_cfg: dict[str, 
                     equipment_id=equipment_id or None,
                     include_visual=include_visual,
                 )
-                st.session_state["last_ask_result"] = res
+                st.session_state["last_ask_result"] = ask_res
             except Exception as exc:
                 st.error(f"Erreur API : {exc}")
 
