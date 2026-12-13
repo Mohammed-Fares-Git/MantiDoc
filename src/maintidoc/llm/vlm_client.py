@@ -14,7 +14,7 @@ from PIL import Image
 from maintidoc.config import Settings
 
 
-def _cap_image_bytes(image_bytes: bytes, max_bytes: int, max_side: int = 1280) -> bytes:
+def _cap_image_bytes(image_bytes: bytes, max_bytes: int, max_side: int = 512) -> bytes:
     """Resize/re-encode oversized images safely before sending to a VLM."""
     if len(image_bytes) <= max_bytes:
         with Image.open(io.BytesIO(image_bytes)) as im:
@@ -38,6 +38,7 @@ class OllamaVLMClient:
         self.num_ctx = settings.vlm_max_context_tokens
         self.default_max_tokens = settings.vlm_max_output_tokens
         self.max_images = settings.vlm_max_images
+        self.image_max_side = settings.vlm_image_max_side
         self.max_image_bytes = settings.max_upload_image_bytes
 
     @property
@@ -58,12 +59,14 @@ class OllamaVLMClient:
         user_msg: dict[str, Any] = {"role": "user", "content": user_prompt}
         if images:
             capped = [
-                _cap_image_bytes(b, self.max_image_bytes)
+                _cap_image_bytes(b, self.max_image_bytes, max_side=self.image_max_side)
                 for b in images[: self.max_images]
             ]
             user_msg["images"] = capped
 
-        fmt: Any = schema if schema is not None else "json"
+        # Use standard JSON mode on Ollama (faster and avoids GBNF stalls on small 3B VLMs;
+        # Pydantic v2 + single repair retry enforces the exact AssistantResponse schema).
+        fmt: Any = "json"
         kwargs: dict[str, Any] = {
             "model": self._model_name,
             "messages": [
@@ -78,11 +81,20 @@ class OllamaVLMClient:
             },
             "keep_alive": "10m",
         }
+        def _call(chat_kwargs: dict[str, Any]) -> Any:
+            try:
+                return client.chat(**chat_kwargs, think=False)
+            except TypeError:
+                return client.chat(**chat_kwargs)
+
         try:
-            res = client.chat(**kwargs, think=False)
-        except TypeError:
-            # Older ollama python client without think parameter
-            res = client.chat(**kwargs)
+            res = _call(kwargs)
+        except Exception as exc:
+            if "exceeds the available context size" in str(exc):
+                kwargs["options"]["num_ctx"] = max(self.num_ctx * 2, 8192)
+                res = _call(kwargs)
+            else:
+                raise
         return str(res.message.content or "")
 
     def health_check(self) -> bool:
@@ -96,20 +108,34 @@ class OllamaVLMClient:
 
 
 class OpenAICompatVLMClient:
-    """OpenAI-compatible / vLLM chat completions VLM client."""
+    """OpenAI-compatible / Groq / vLLM chat completions VLM client."""
 
-    def __init__(self, settings: Settings) -> None:
-        self.base_url = settings.vlm_base_url.rstrip("/")
-        self.api_key = settings.vlm_api_key
-        self._model_name = settings.vlm_model
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        base_url: str | None = None,
+        api_key: str | None = None,
+        model_name: str | None = None,
+    ) -> None:
+        self.base_url = (base_url or settings.vlm_base_url).rstrip("/")
+        self.api_key = api_key if api_key is not None else settings.vlm_api_key
+        self._model_name = model_name or settings.vlm_model
         self.timeout = settings.vlm_timeout_seconds
         self.default_max_tokens = settings.vlm_max_output_tokens
         self.max_images = settings.vlm_max_images
+        self.image_max_side = settings.vlm_image_max_side
         self.max_image_bytes = settings.max_upload_image_bytes
 
     @property
     def model_name(self) -> str:
         return self._model_name
+
+    def _endpoint(self, suffix: str) -> str:
+        clean = suffix.lstrip("/")
+        if self.base_url.endswith("/v1"):
+            return f"{self.base_url}/{clean}"
+        return f"{self.base_url}/v1/{clean}"
 
     def generate_json(
         self,
@@ -122,7 +148,7 @@ class OpenAICompatVLMClient:
         content: list[dict[str, Any]] = [{"type": "text", "text": user_prompt}]
         if images:
             for b in images[: self.max_images]:
-                capped = _cap_image_bytes(b, self.max_image_bytes)
+                capped = _cap_image_bytes(b, self.max_image_bytes, max_side=self.image_max_side)
                 b64 = base64.b64encode(capped).decode("ascii")
                 content.append(
                     {
@@ -139,18 +165,21 @@ class OpenAICompatVLMClient:
             "model": self._model_name,
             "messages": [
                 {"role": "system", "content": system_prompt},
-                {"role": "user", "content": content},
+                {"role": "user", "content": user_prompt if not images else content},
             ],
             "temperature": 0,
             "max_tokens": max_tokens or self.default_max_tokens,
             "response_format": {"type": "json_object"},
         }
+        url = self._endpoint("chat/completions")
         with httpx.Client(timeout=self.timeout) as client:
-            resp = client.post(
-                f"{self.base_url}/v1/chat/completions",
-                headers=headers,
-                json=payload,
-            )
+            resp = client.post(url, headers=headers, json=payload)
+            if resp.status_code == 400 and images:
+                # Graceful fallback if the configured OpenAI-compatible/Groq model is text-only
+                err_txt = resp.text.lower()
+                if any(k in err_txt for k in ("image", "vision", "multimodal", "content")):
+                    payload["messages"][1]["content"] = user_prompt
+                    resp = client.post(url, headers=headers, json=payload)
             resp.raise_for_status()
             data = resp.json()
             return str(data["choices"][0]["message"]["content"] or "")
@@ -159,7 +188,7 @@ class OpenAICompatVLMClient:
         try:
             headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
             with httpx.Client(timeout=5) as client:
-                resp = client.get(f"{self.base_url}/v1/models", headers=headers)
+                resp = client.get(self._endpoint("models"), headers=headers)
                 return resp.status_code < 400
         except Exception:
             return False

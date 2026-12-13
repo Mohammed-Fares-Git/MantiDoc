@@ -5,11 +5,23 @@ from __future__ import annotations
 import hashlib
 import io
 import math
+import os
 import re
 from collections import Counter
+from typing import Any
 
 import numpy as np
 from PIL import Image
+
+
+def load_hf_model(model_cls: Any, model_name: str, device: str) -> Any:
+    """Load SentenceTransformer/CrossEncoder from local cache first to avoid HF Hub network stalls."""
+    try:
+        return model_cls(model_name, device=device, local_files_only=True)
+    except Exception:
+        if os.environ.get("HF_HUB_OFFLINE", "").lower() in {"1", "true", "yes"}:
+            raise
+        return model_cls(model_name, device=device)
 
 _TOKEN_RE = re.compile(r"[A-Za-z0-9À-ÿ]+(?:-[A-Za-z0-9À-ÿ]+)*")
 
@@ -73,7 +85,7 @@ class BGEM3TextEmbedder:
         if self._model is None:
             from sentence_transformers import SentenceTransformer
 
-            self._model = SentenceTransformer(self.model_name, device=self.device)
+            self._model = load_hf_model(SentenceTransformer, self.model_name, self.device)
         return self._model
 
     @property
@@ -146,14 +158,18 @@ class MultilingualCLIPVisualEmbedder:
         if self._text_model is None:
             from sentence_transformers import SentenceTransformer
 
-            self._text_model = SentenceTransformer(self.text_model_name, device=self.device)
+            self._text_model = load_hf_model(
+                SentenceTransformer, self.text_model_name, self.device
+            )
         return self._text_model
 
     def _get_image_model(self):
         if self._image_model is None:
             from sentence_transformers import SentenceTransformer
 
-            self._image_model = SentenceTransformer(self.image_model_name, device=self.device)
+            self._image_model = load_hf_model(
+                SentenceTransformer, self.image_model_name, self.device
+            )
         return self._image_model
 
     def encode_images(self, images_bytes: list[bytes]) -> list[list[float]]:

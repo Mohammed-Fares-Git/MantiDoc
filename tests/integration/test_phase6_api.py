@@ -148,3 +148,32 @@ def test_commercial_api_roles_sources_monitoring_and_approvals(tmp_path: Path) -
     r_del = client.delete("/api/v1/admin/sources/SAN-MAN-001", headers=mod_hdr)
     assert r_del.status_code == 200
     assert r_del.json()["deleted"] is True
+
+    # 9. Moderator async source injection & job polling
+    import time
+
+    r_async = client.post(
+        "/api/v1/admin/sources/inject-async",
+        headers=mod_hdr,
+        data={
+            "document_id": "SAN-ASYNC-TEST",
+            "title": "Test Async Ingestion",
+            "equipment_family": "SAN",
+            "allowed_groups": "tech_san,admin",
+            "expected_revision": "1.1",
+            "equipment_ids": "SAN-LAB-2000",
+        },
+        files={"file": ("san.pdf", PDF_PATH.read_bytes(), "application/pdf")},
+    )
+    assert r_async.status_code == 202, r_async.text
+    job_id = r_async.json()["job_id"]
+    job_data = {}
+    for _ in range(200):
+        r_job = client.get(f"/api/v1/admin/sources/jobs/{job_id}", headers=mod_hdr)
+        assert r_job.status_code == 200
+        job_data = r_job.json()
+        if job_data["status"] in ("completed", "failed"):
+            break
+        time.sleep(0.25)
+    assert job_data["status"] == "completed", job_data
+    assert job_data["result"]["document_id"] == "SAN-ASYNC-TEST"

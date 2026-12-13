@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from maintidoc.core.models import RetrievalHit
+from maintidoc.retrieval.embedders import load_hf_model
 
 
 class PassThroughReranker:
@@ -29,7 +30,7 @@ class CrossEncoderReranker:
         if self._model is None:
             from sentence_transformers import CrossEncoder
 
-            self._model = CrossEncoder(self.model_name, device=self.device)
+            self._model = load_hf_model(CrossEncoder, self.model_name, self.device)
         return self._model
 
     def rerank(self, query: str, hits: list[RetrievalHit], top_k: int = 8) -> list[RetrievalHit]:

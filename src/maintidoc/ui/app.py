@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 from typing import Any
 
 import pandas as pd
@@ -223,8 +224,8 @@ def _render_moderator_sources(client: MaintiDocAPIClient, public_cfg: dict[str, 
             if not doc_id or not title or pdf_file is None:
                 st.error("Veuillez remplir l'ID, le titre et sélectionner un PDF.")
             else:
-                with st.spinner("Extraction, OCR, PII scrub et indexation..."):
-                    res = client.inject_source(
+                try:
+                    job = client.inject_source_async(
                         document_id=doc_id,
                         title=title,
                         equipment_family=fam,
@@ -234,9 +235,33 @@ def _render_moderator_sources(client: MaintiDocAPIClient, public_cfg: dict[str, 
                         pdf_bytes=pdf_file.getvalue(),
                         filename=pdf_file.name,
                     )
-                st.success(f"Source `{res['document_id']}` indexée ({res['element_count']} éléments).")
-                if res.get("revision_mismatch"):
-                    st.warning(f"Écart de révision détecté : {res.get('revision_note')}")
+                    job_id = job["job_id"]
+                    status_box = st.empty()
+                    res: dict[str, Any] | None = None
+                    while True:
+                        st_job = client.get_ingest_job(job_id)
+                        elapsed = st_job.get("elapsed_seconds", 0.0)
+                        if st_job["status"] == "completed":
+                            res = st_job["result"]
+                            status_box.empty()
+                            break
+                        if st_job["status"] == "failed":
+                            status_box.empty()
+                            st.error(f"Échec d'indexation : {st_job.get('error')}")
+                            break
+                        status_box.info(
+                            f"Extraction, OCR, PII scrub et indexation vectorielle en cours... ({elapsed:.0f}s)"
+                        )
+                        time.sleep(2)
+                    if res is not None:
+                        st.success(
+                            f"Source `{res['document_id']}` indexée ({res['element_count']} éléments, "
+                            f"{res['page_count']} pages)."
+                        )
+                        if res.get("revision_mismatch"):
+                            st.warning(f"Écart de révision détecté : {res.get('revision_note')}")
+                except Exception as exc:
+                    st.error(f"Erreur lors de l'injection : {exc}")
 
     with col_sync:
         if st.button("🔄 Synchroniser connecteurs locaux"):

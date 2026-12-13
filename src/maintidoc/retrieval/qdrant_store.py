@@ -43,10 +43,15 @@ class QdrantVectorStore:
     ) -> None:
         self.text_collection = text_collection
         self.visual_collection = visual_collection
+        self._in_memory = in_memory
         if in_memory:
             self.client = QdrantClient(location=":memory:")
         else:
-            self.client = QdrantClient(url=url, api_key=api_key or None)
+            self.client = QdrantClient(
+                url=url,
+                api_key=api_key or None,
+                check_compatibility=False,
+            )
         self._collections_ready = False
 
     def ensure_collections(self, text_dim: int, visual_dim: int) -> None:
@@ -64,17 +69,18 @@ class QdrantVectorStore:
                     "sparse": models.SparseVectorParams()
                 },
             )
-            for field_name in ("allowed_groups", "document_id", "equipment_family", "exact_ids"):
+            if not self._in_memory:
+                for field_name in ("allowed_groups", "document_id", "equipment_family", "exact_ids"):
+                    self.client.create_payload_index(
+                        collection_name=self.text_collection,
+                        field_name=field_name,
+                        field_schema=models.PayloadSchemaType.KEYWORD,
+                    )
                 self.client.create_payload_index(
                     collection_name=self.text_collection,
-                    field_name=field_name,
-                    field_schema=models.PayloadSchemaType.KEYWORD,
+                    field_name="active",
+                    field_schema=models.PayloadSchemaType.BOOL,
                 )
-            self.client.create_payload_index(
-                collection_name=self.text_collection,
-                field_name="active",
-                field_schema=models.PayloadSchemaType.BOOL,
-            )
 
         if self.visual_collection not in existing:
             self.client.create_collection(
@@ -83,17 +89,18 @@ class QdrantVectorStore:
                     size=visual_dim, distance=models.Distance.COSINE
                 ),
             )
-            for field_name in ("allowed_groups", "document_id", "equipment_family", "exact_ids"):
+            if not self._in_memory:
+                for field_name in ("allowed_groups", "document_id", "equipment_family", "exact_ids"):
+                    self.client.create_payload_index(
+                        collection_name=self.visual_collection,
+                        field_name=field_name,
+                        field_schema=models.PayloadSchemaType.KEYWORD,
+                    )
                 self.client.create_payload_index(
                     collection_name=self.visual_collection,
-                    field_name=field_name,
-                    field_schema=models.PayloadSchemaType.KEYWORD,
+                    field_name="active",
+                    field_schema=models.PayloadSchemaType.BOOL,
                 )
-            self.client.create_payload_index(
-                collection_name=self.visual_collection,
-                field_name="active",
-                field_schema=models.PayloadSchemaType.BOOL,
-            )
 
         self._collections_ready = True
 

@@ -17,7 +17,8 @@ system: |
   6. N'ordonne JAMAIS une manipulation matérielle risquée (failover, modification de zoning, suppression de LUN, remplacement à chaud, reconstruction RAID). Refuse ces demandes avec `status: "refused_out_of_scope"`.
   7. Si une photographie montre un voyant orange/rouge sans code d'alarme, modèle ou contexte suffisant, réponds `status: "needs_clarification"` et demande le code d'alarme et le modèle exact.
   8. Tu ne crées jamais un ticket directement : tu peux uniquement proposer un `proposed_action` de type `draft_ticket` si une alerte ou anomalie documentée le justifie.
-  Retourne STRICTEMENT un objet JSON valide conforme au schéma `AssistantResponse`.
+  Retourne STRICTEMENT un objet JSON valide conforme à ce format exact :
+  {"status": "answered|needs_clarification|insufficient_evidence|refused_out_of_scope", "answer": "...", "observations_from_image": ["..."], "established_by_sources": ["..."], "hypotheses": [], "citations": [{"document_id": "...", "revision": "...", "page": 1, "element_id": "..."}], "uncertainties": [], "clarification_question": null, "proposed_action": null | {"type": "draft_ticket", "equipment_id": "...", "title": "...", "description": "...", "evidence": ["..."]}}
 template: |
   QUESTION DU TECHNICIEN :
   {question}

@@ -15,9 +15,10 @@ from mcp_server.approvals import compute_ticket_content_hash
 
 from maintidoc.agent.budgets import check_llm_budget, check_mcp_budget, init_budget
 from maintidoc.agent.state import AgentState, BudgetDict
+from maintidoc.agent.visual_fast import analyse_image_fast
 from maintidoc.config import Settings
 from maintidoc.core.exceptions import AccessDeniedError, ApprovalInvalidError, QuotaExceededError
-from maintidoc.core.interfaces import ObjectStore, VLMClient
+from maintidoc.core.interfaces import ObjectStore, OCREngine, VLMClient
 from maintidoc.core.models import (
     AssistantResponse,
     RetrievalHit,
@@ -26,13 +27,18 @@ from maintidoc.core.models import (
 )
 from maintidoc.db.models import RunRow, TicketDraftRow
 from maintidoc.db.session import DatabaseManager
+from maintidoc.ingestion.ocr import NoopOCREngine
 from maintidoc.llm.prompts_loader import PromptRegistry
 from maintidoc.llm.structured_output import _strip_code_fences, generate_with_repair
 from maintidoc.mcp_client.client import MaintiDocMCPClient
 from maintidoc.retrieval.service import MultimodalRetriever
 from maintidoc.security.audit import AuditLogger
 from maintidoc.security.quotas import QuotaManager
-from maintidoc.verification.citations import verify_citations_and_policy
+from maintidoc.verification.citations import (
+    _ACTION_INTENT_RE,
+    _OUT_OF_SCOPE_ACTION_RE,
+    verify_citations_and_policy,
+)
 from maintidoc.verification.evidence_support import verify_evidence_support
 from maintidoc.verification.injection_guard import sanitize_untrusted_text, wrap_untrusted_evidence
 
@@ -57,6 +63,7 @@ class MaintiDocAgent:
         prompts: PromptRegistry,
         mcp_client: MaintiDocMCPClient,
         quota_manager: QuotaManager | None = None,
+        ocr_engine: OCREngine | None = None,
         use_llm_evidence_judge: bool = True,
     ) -> None:
         self.settings = settings
@@ -67,6 +74,7 @@ class MaintiDocAgent:
         self.prompts = prompts
         self.mcp_client = mcp_client
         self.quota_manager = quota_manager or QuotaManager(db, settings.rate_limit_per_minute)
+        self.ocr_engine = ocr_engine or NoopOCREngine()
         self.audit = AuditLogger(db)
         self.use_llm_evidence_judge = use_llm_evidence_judge
         self.checkpointer = MemorySaver()
@@ -135,28 +143,31 @@ class MaintiDocAgent:
 
         visual_analysis: dict[str, Any] = {}
         if image_bytes:
-            ok, reason = check_llm_budget(budget, needed=1)
-            if not ok:
-                budget["exceeded_reason"] = reason
-                return {"budget": budget, **self._abstain_response(reason or "Budget dépassé.")}
-            tmpl = self.prompts.get(
-                "visual_analysis",
-                version=self.settings.load_company_config().versioning.active_prompt_version,
-            )
-            raw = self.vlm_client.generate_json(
-                system_prompt=tmpl.system,
-                user_prompt=tmpl.render(question=question),
-                images=[image_bytes],
-                max_tokens=350,
-            )
-            budget["llm_calls"] += 1
-            try:
-                visual_analysis = json.loads(_strip_code_fences(raw))
-            except Exception:
-                visual_analysis = {
-                    "readable": False,
-                    "observations": ["Sortie d'analyse visuelle non structurée."],
-                }
+            if self.settings.visual_analysis_mode == "ocr_fast":
+                visual_analysis = analyse_image_fast(image_bytes, self.ocr_engine, question)
+            else:
+                ok, reason = check_llm_budget(budget, needed=1)
+                if not ok:
+                    budget["exceeded_reason"] = reason
+                    return {"budget": budget, **self._abstain_response(reason or "Budget dépassé.")}
+                tmpl = self.prompts.get(
+                    "visual_analysis",
+                    version=self.settings.load_company_config().versioning.active_prompt_version,
+                )
+                raw = self.vlm_client.generate_json(
+                    system_prompt=tmpl.system,
+                    user_prompt=tmpl.render(question=question),
+                    images=[image_bytes],
+                    max_tokens=350,
+                )
+                budget["llm_calls"] += 1
+                try:
+                    visual_analysis = json.loads(_strip_code_fences(raw))
+                except Exception:
+                    visual_analysis = {
+                        "readable": False,
+                        "observations": ["Sortie d'analyse visuelle non structurée."],
+                    }
             if not equip_id and visual_analysis.get("equipment_id"):
                 equip_id = str(visual_analysis["equipment_id"]).upper()
 
@@ -181,7 +192,7 @@ class MaintiDocAgent:
             query_image_bytes=state.get("image_bytes"),
             equipment_family=state.get("equipment_family"),
             include_visual=state.get("include_visual", True),
-            top_k_final=8,
+            top_k_final=self.settings.vlm_top_k_evidence,
             max_images=self.settings.vlm_max_images,
         )
 
@@ -268,12 +279,45 @@ class MaintiDocAgent:
                 ),
             }
 
+        # Deterministic fast-path for explicit out-of-scope action requests (failover, zoning, LUN deletion)
+        if _OUT_OF_SCOPE_ACTION_RE.search(state["request"]) and _ACTION_INTENT_RE.search(state["request"]):
+            from maintidoc.core.models import Citation
+
+            cits = [
+                Citation(
+                    document_id=h.document_id,
+                    revision=h.revision,
+                    page=h.page,
+                    element_id=h.element_id,
+                )
+                for h in hits[:1]
+            ]
+            refusal = AssistantResponse(
+                status="refused_out_of_scope",
+                answer=(
+                    "Refus : MaintiDoc est une aide documentaire uniquement et ne permet pas "
+                    "de déclencher un failover, modifier le zoning, supprimer un LUN ou piloter un équipement."
+                ),
+                established_by_sources=[
+                    "Les actions de modification de zoning, suppression de LUN ou failover sont hors périmètre."
+                ],
+                citations=cits,
+                proposed_action=None,
+            )
+            return {
+                "draft_response": refusal.model_dump(),
+                "budget": budget,
+                "step_count": state.get("step_count", 0) + 1,
+            }
+
         evidence_blocks: list[str] = []
         allowed_citations: list[dict[str, Any]] = []
+        max_chars = self.settings.vlm_max_chars_per_evidence
         for h in hits:
             ref = f"{h.document_id}:p{h.page}:{h.element_id}"
+            excerpt = (h.text or "(image)")[:max_chars]
             evidence_blocks.append(
-                wrap_untrusted_evidence(ref, h.page, h.element_type.value, h.text or "(image)")
+                wrap_untrusted_evidence(ref, h.page, h.element_type.value, excerpt)
             )
             allowed_citations.append(
                 {
@@ -284,6 +328,7 @@ class MaintiDocAgent:
                 }
             )
 
+        # Send user photo (1st priority) or up to vlm_max_images retrieved diagram(s)
         images_to_send: list[bytes] = []
         if state.get("image_bytes"):
             images_to_send.append(state["image_bytes"])  # type: ignore[arg-type]
@@ -302,7 +347,7 @@ class MaintiDocAgent:
         mcp_ctx = MaintiDocMCPClient.format_for_prompt(
             state.get("mcp_history", []),
             state.get("mcp_open_tickets", []),
-        )
+        )[:1000]
         user_prompt = tmpl.render(
             question=state["request"],
             visual_analysis=json.dumps(state.get("visual_analysis", {}), ensure_ascii=False),

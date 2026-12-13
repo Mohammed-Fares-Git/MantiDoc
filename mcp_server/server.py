@@ -326,10 +326,18 @@ def _verify_service_token(x_mcp_service_token: str = Header(default="")) -> None
 
 
 def create_mcp_http_app(service: MaintenanceMCPService | None = None) -> FastAPI:
-    api = FastAPI(title="MaintiDoc MCP Maintenance Service", version="0.1.0")
+    from contextlib import asynccontextmanager
 
     def _svc() -> MaintenanceMCPService:
         return service or get_mcp_service()
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        if service is None:
+            get_mcp_service()
+        yield
+
+    api = FastAPI(title="MaintiDoc MCP Maintenance Service", version="0.1.0", lifespan=lifespan)
 
     @api.get("/health")
     def health() -> dict[str, str]:

@@ -6,6 +6,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from mcp_server.approvals import compute_ticket_content_hash, issue_approval_token
+from starlette.concurrency import run_in_threadpool
 
 from maintidoc.api.deps import APIServices, get_current_user, get_services
 from maintidoc.api.schemas import ApprovalDecisionRequest
@@ -61,7 +62,8 @@ async def ask(
             )
         img_bytes = raw
 
-    result = services.agent.run(
+    result = await run_in_threadpool(
+        services.agent.run,
         user=user,
         request=question,
         image_bytes=img_bytes,

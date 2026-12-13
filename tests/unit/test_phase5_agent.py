@@ -47,6 +47,8 @@ def _setup_agent(tmp_path: Path, max_llm: int = 6) -> tuple[MaintiDocAgent, Data
         visual_embedder_backend="hash",
         reranker_backend="passthrough",
         mcp_transport="inprocess",
+        visual_analysis_mode="vlm",
+        use_llm_evidence_judge=True,
         budget_max_llm_calls=max_llm,
     )
     db = DatabaseManager(settings)

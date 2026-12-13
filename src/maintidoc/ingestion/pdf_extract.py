@@ -88,11 +88,13 @@ def extract_pdf_pages(
             ocr_text = ""
             is_scanned = False
 
-            # Trigger OCR when text layer is absent/sparse (e.g., scanned page)
+            # Trigger OCR only when text layer is absent/sparse AND page has non-white content
             if len(raw_text) < min_text_chars_before_ocr and ocr_engine is not None:
-                ocr_text = ocr_engine.extract_text(png_bytes).strip()
-                if ocr_text:
-                    is_scanned = True
+                has_ink = any(b < 245 for b in pix.samples[::16])
+                if has_ink:
+                    ocr_text = ocr_engine.extract_text(png_bytes).strip()
+                    if ocr_text:
+                        is_scanned = True
 
             combined_text = raw_text
             if ocr_text and ocr_text not in raw_text:

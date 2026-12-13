@@ -148,3 +148,27 @@ def test_structured_output_repair_and_safe_fallback() -> None:
     assert calls == 2
     assert resp.status == "insufficient_evidence"
     assert resp.citations == []
+
+
+@pytest.mark.unit
+def test_groq_and_openai_compat_vlm_builder_and_endpoints() -> None:
+    from maintidoc.api.deps import build_vlm_client
+    from maintidoc.config import Settings
+    from maintidoc.llm.vlm_client import OpenAICompatVLMClient
+
+    cfg = Settings(
+        vlm_backend="groq",
+        vlm_base_url="http://127.0.0.1:11434",
+        vlm_model="qwen2.5vl:3b",
+        groq_api_key="test-groq-key",
+        groq_base_url="https://api.groq.com/openai/v1",
+        groq_model="qwen/qwen3.8-27b",
+    )
+    client = build_vlm_client(cfg)
+    assert isinstance(client, OpenAICompatVLMClient)
+    assert client.model_name == "qwen/qwen3.8-27b"
+    assert client.api_key == "test-groq-key"
+    assert client._endpoint("chat/completions") == "https://api.groq.com/openai/v1/chat/completions"
+
+    vllm_client = OpenAICompatVLMClient(Settings(vlm_backend="openai_compat", vlm_base_url="http://localhost:8080"))
+    assert vllm_client._endpoint("chat/completions") == "http://localhost:8080/v1/chat/completions"

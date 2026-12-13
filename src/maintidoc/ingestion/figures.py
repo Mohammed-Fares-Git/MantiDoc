@@ -119,6 +119,7 @@ def extract_figures_from_pdf(
     """Extract embedded figures (and vector diagrams if needed), classify cover vs schema, and OCR."""
     doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
     figures: list[ExtractedFigure] = []
+    ocr_cache: dict[str, str] = {}
 
     try:
         for idx in range(len(doc)):
@@ -145,21 +146,25 @@ def extract_figures_from_pdf(
                     rgb.save(buf, format="PNG")
                     png_bytes = buf.getvalue()
 
+                img_sha = hashlib.sha256(png_bytes).hexdigest()
                 rects = page.get_image_rects(xref)
                 bbox = [float(x) for x in rects[0]] if rects else None
                 img_rect = rects[0] if rects else None
 
-                # Fast cover pre-check: avoid running OCR on large cover photography
+                # Fast cover / tiny-icon pre-check: skip expensive OCR on cover photos & decorative icons
+                is_tiny_icon = width < 80 or height < 60
                 pre_is_cover = (
                     page_num == 1
                     and bool(_COVER_MARKERS_RE.search(page_text))
                     and not _CAPTION_ID_RE.search(page_text)
                 )
-                ocr_text = (
-                    ocr_engine.extract_text(png_bytes).strip()
-                    if (ocr_engine is not None and not pre_is_cover)
-                    else ""
-                )
+                if ocr_engine is not None and not pre_is_cover and not is_tiny_icon:
+                    if img_sha not in ocr_cache:
+                        ocr_cache[img_sha] = ocr_engine.extract_text(png_bytes).strip()
+                    ocr_text = ocr_cache[img_sha]
+                else:
+                    ocr_text = ""
+
                 figure_id, caption_text = _extract_caption_for_image(page, img_rect, ocr_text)
                 is_cover = pre_is_cover or _classify_is_cover(
                     page_num, page_text, figure_id, ocr_text, width, height
@@ -174,7 +179,7 @@ def extract_figures_from_pdf(
                         page=page_num,
                         bbox=bbox,
                         image_bytes=png_bytes,
-                        image_sha256=hashlib.sha256(png_bytes).hexdigest(),
+                        image_sha256=img_sha,
                         ext="png",
                         width=width,
                         height=height,

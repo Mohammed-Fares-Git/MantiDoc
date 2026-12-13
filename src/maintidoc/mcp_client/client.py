@@ -115,7 +115,7 @@ class MaintiDocMCPClient:
     def _post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
         url = self.settings.mcp_server_url.rstrip("/") + path
         headers = {"X-MCP-Service-Token": self.settings.mcp_service_token}
-        with httpx.Client(timeout=15) as client:
+        with httpx.Client(timeout=100) as client:
             resp = client.post(url, json=payload, headers=headers)
             if resp.status_code == 403:
                 raise AccessDeniedError(resp.json().get("detail", "Access denied"))
@@ -129,7 +129,7 @@ class MaintiDocMCPClient:
             return True
         try:
             url = self.settings.mcp_server_url.rstrip("/") + "/health"
-            with httpx.Client(timeout=3) as client:
+            with httpx.Client(timeout=100) as client:
                 return client.get(url).status_code == 200
         except Exception:
             return False

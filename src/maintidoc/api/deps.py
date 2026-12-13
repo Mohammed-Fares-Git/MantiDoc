@@ -26,6 +26,25 @@ _BEARER = HTTPBearer(auto_error=False)
 def build_vlm_client(settings: Settings) -> VLMClient:
     if settings.vlm_backend == "mock":
         return MockVLMClient()
+    if settings.vlm_backend == "groq":
+        base_url = (
+            settings.vlm_base_url
+            if (settings.vlm_base_url and "11434" not in settings.vlm_base_url)
+            else settings.groq_base_url
+        )
+        api_key = settings.vlm_api_key or settings.groq_api_key
+        # If VLM_MODEL still holds an Ollama tag (e.g. "qwen2.5vl:3b"), use GROQ_MODEL.
+        model_name = (
+            settings.vlm_model
+            if (settings.vlm_model and ":" not in settings.vlm_model)
+            else settings.groq_model
+        )
+        return OpenAICompatVLMClient(
+            settings,
+            base_url=base_url,
+            api_key=api_key,
+            model_name=model_name,
+        )
     if settings.vlm_backend == "openai_compat":
         return OpenAICompatVLMClient(settings)
     return OllamaVLMClient(settings)
@@ -61,7 +80,8 @@ def create_api_services(
         vlm_client=vlm,
         prompts=prompts,
         mcp_client=mcp_client,
-        use_llm_evidence_judge=(cfg.vlm_backend == "mock" or cfg.app_env != "test"),
+        ocr_engine=container.ocr_engine,
+        use_llm_evidence_judge=(True if cfg.vlm_backend == "mock" else cfg.use_llm_evidence_judge),
     )
     return APIServices(
         settings=cfg,

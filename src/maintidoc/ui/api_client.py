@@ -57,7 +57,7 @@ class MaintiDocAPIClient:
         if equipment_id:
             data["equipment_id"] = equipment_id
         files = {"image": (image_name, image_bytes, "image/png")} if image_bytes else None
-        with httpx.Client(timeout=120) as client:
+        with httpx.Client(timeout=300) as client:
             r = client.post(
                 f"{self.base_url}/api/v1/ask",
                 headers=self._headers(),
@@ -111,8 +111,9 @@ class MaintiDocAPIClient:
             r.raise_for_status()
             return list(r.json().get("sources", []))
 
-    def inject_source(
+    def _post_source_upload(
         self,
+        path: str,
         *,
         document_id: str,
         title: str,
@@ -122,10 +123,11 @@ class MaintiDocAPIClient:
         equipment_ids: str,
         pdf_bytes: bytes,
         filename: str,
+        timeout: int,
     ) -> dict[str, Any]:
-        with httpx.Client(timeout=120) as client:
+        with httpx.Client(timeout=timeout) as client:
             r = client.post(
-                f"{self.base_url}/api/v1/admin/sources/inject",
+                f"{self.base_url}{path}",
                 headers=self._headers(),
                 data={
                     "document_id": document_id,
@@ -140,8 +142,67 @@ class MaintiDocAPIClient:
             r.raise_for_status()
             return dict(r.json())
 
+    def inject_source(
+        self,
+        *,
+        document_id: str,
+        title: str,
+        equipment_family: str,
+        allowed_groups: str,
+        expected_revision: str,
+        equipment_ids: str,
+        pdf_bytes: bytes,
+        filename: str,
+    ) -> dict[str, Any]:
+        return self._post_source_upload(
+            "/api/v1/admin/sources/inject",
+            document_id=document_id,
+            title=title,
+            equipment_family=equipment_family,
+            allowed_groups=allowed_groups,
+            expected_revision=expected_revision,
+            equipment_ids=equipment_ids,
+            pdf_bytes=pdf_bytes,
+            filename=filename,
+            timeout=600,
+        )
+
+    def inject_source_async(
+        self,
+        *,
+        document_id: str,
+        title: str,
+        equipment_family: str,
+        allowed_groups: str,
+        expected_revision: str,
+        equipment_ids: str,
+        pdf_bytes: bytes,
+        filename: str,
+    ) -> dict[str, Any]:
+        return self._post_source_upload(
+            "/api/v1/admin/sources/inject-async",
+            document_id=document_id,
+            title=title,
+            equipment_family=equipment_family,
+            allowed_groups=allowed_groups,
+            expected_revision=expected_revision,
+            equipment_ids=equipment_ids,
+            pdf_bytes=pdf_bytes,
+            filename=filename,
+            timeout=60,
+        )
+
+    def get_ingest_job(self, job_id: str) -> dict[str, Any]:
+        with httpx.Client(timeout=15) as client:
+            r = client.get(
+                f"{self.base_url}/api/v1/admin/sources/jobs/{job_id}",
+                headers=self._headers(),
+            )
+            r.raise_for_status()
+            return dict(r.json())
+
     def sync_connectors(self) -> dict[str, Any]:
-        with httpx.Client(timeout=120) as client:
+        with httpx.Client(timeout=600) as client:
             r = client.post(
                 f"{self.base_url}/api/v1/admin/sources/sync-connectors",
                 headers=self._headers(),

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
@@ -84,13 +85,13 @@ class Settings(BaseSettings):
 
     # Databases & Object Storage
     postgres_dsn: str = "sqlite:///data/maintidoc_dev.db"
-    qdrant_url: str = "http://localhost:6333"
+    qdrant_url: str = "http://127.0.0.1:6333"
     qdrant_api_key: str = ""
     qdrant_in_memory: bool = False
     qdrant_text_collection: str = "text_elements"
     qdrant_visual_collection: str = "visual_elements"
 
-    minio_endpoint: str = "localhost:9000"
+    minio_endpoint: str = "127.0.0.1:9000"
     minio_access_key: str = "minioadmin"
     minio_secret_key: str = "minioadmin_dev_pass"
     minio_secure: bool = False
@@ -99,19 +100,28 @@ class Settings(BaseSettings):
     object_store_backend: Literal["minio", "local"] = "minio"
 
     # MLflow
-    mlflow_tracking_uri: str = "http://localhost:5000"
+    mlflow_tracking_uri: str = "http://127.0.0.1:5000"
     mlflow_experiment_name: str = "maintidoc-eval"
 
     # Compute & Models
     device: str = "cpu"
-    vlm_backend: Literal["ollama", "openai_compat", "mock"] = "ollama"
+    hf_hub_offline: bool = False
+    vlm_backend: Literal["ollama", "openai_compat", "groq", "mock"] = "ollama"
     vlm_base_url: str = "http://127.0.0.1:11434"
     vlm_api_key: str = ""
     vlm_model: str = "qwen2.5vl:3b"
+    groq_api_key: str = ""
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    groq_model: str = "qwen/qwen3.8-27b"
     vlm_timeout_seconds: int = 120
     vlm_max_context_tokens: int = 4096
     vlm_max_output_tokens: int = 1200
     vlm_max_images: int = 2
+    vlm_image_max_side: int = 512
+    visual_analysis_mode: Literal["vlm", "ocr_fast"] = "vlm"
+    vlm_top_k_evidence: int = 5
+    vlm_max_chars_per_evidence: int = 750
+    use_llm_evidence_judge: bool = True
     max_upload_image_bytes: int = 5 * 1024 * 1024
 
     text_embedder_backend: Literal["bge_m3", "hash"] = "bge_m3"
@@ -139,6 +149,11 @@ class Settings(BaseSettings):
     cors_origins: list[str] = Field(
         default_factory=lambda: ["http://localhost:8501", "http://127.0.0.1:8501"]
     )
+
+    def model_post_init(self, __context: Any) -> None:
+        if self.hf_hub_offline:
+            os.environ.setdefault("HF_HUB_OFFLINE", "1")
+            os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 
     def load_company_config(self) -> CompanyConfig:
         if self.company_config_path.exists():
